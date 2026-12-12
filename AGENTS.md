@@ -24,7 +24,7 @@ Sistema web sencillo para que una pequeña empresa gestione sus contactos (clien
 - Nombres y apellidos obligatorios (sin espacios sobrantes, máximo 100 caracteres).
 - DNI de 8 dígitos, único entre contactos. La unicidad se valida en el servicio y se garantiza con una restricción única en la base de datos.
 - Teléfonos: celular peruano de 9 dígitos que empieza con 9, con prefijo +51 opcional; se guarda normalizado. Máximo 2 por contacto, sin repetir dentro del mismo contacto.
-- Correos: formato válido, guardados en minúsculas. Máximo 5 por contacto, sin repetir dentro del mismo contacto.
+- Correos: formato válido, guardados en minúsculas. Máximo 2 por contacto, sin repetir dentro del mismo contacto.
 - Un contacto debe tener al menos un teléfono o un correo.
 - Foto: solo JPG o PNG, máximo 2 MB.
 
