@@ -19,7 +19,7 @@ Sistema web sencillo para que una pequeña empresa gestione sus contactos (clien
 
 `controller` → `service` → `repository`, más `model` (entidades), `dto` y `config`. La lógica de negocio va en `service`, nunca en el controlador ni en la vista.
 
-## Reglas de negocio (borrador; Jesús las confirma y son las que se documentan en el README)
+## Reglas de negocio 
 
 - Nombres y apellidos obligatorios (sin espacios sobrantes, máximo 100 caracteres).
 - DNI de 8 dígitos, único entre contactos. La unicidad se valida en el servicio y se garantiza con una restricción única en la base de datos.
