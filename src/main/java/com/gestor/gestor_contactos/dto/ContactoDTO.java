@@ -26,13 +26,10 @@ public record ContactoDTO(
                 @Pattern(regexp = "(?:\\+51)?9\\d{8}", message = "El teléfono debe ser celular peruano de 9 dígitos, con prefijo +51 opcional.")
                 String> telefonos,
 
-        @Size(max = 5, message = "Un contacto puede tener como máximo 5 correos.")
+        @Size(max = 2, message = "Un contacto puede tener como máximo 2 correos.")
         Set<@NotBlank(message = "El correo no puede estar vacío.")
                 @Email(message = "El correo no tiene un formato válido.")
-                String> correos,
-
-        @Size(max = 255, message = "La referencia de la foto no puede superar 255 caracteres.")
-        String foto
+                String> correos
 ) {
 
     @AssertTrue(message = "El contacto debe tener al menos un teléfono o un correo.")

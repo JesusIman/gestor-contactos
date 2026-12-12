@@ -23,8 +23,15 @@ public class ContactoService {
     }
 
     public Contacto crearContacto(ContactoDTO dto) {
-        if (dto == null || !validator.validate(dto).isEmpty()) {
-            throw new ContactoException("Los datos del contacto no son válidos.");
+        if (dto == null) {
+            throw new ContactoException("Los datos del contacto no pueden ser nulos.");
+        }
+
+        Set<String> errores = validator.validate(dto).stream()
+                .map(violacion -> violacion.getMessage())
+                .collect(Collectors.toSet());
+        if (!errores.isEmpty()) {
+            throw new ContactoException(String.join(" ", errores));
         }
 
         if (contactoRepository.existsByDni(dto.dni())) {
@@ -47,7 +54,7 @@ public class ContactoService {
                 dto.dni(),
                 telefonos,
                 correos,
-                dto.foto()
+                null
         );
         return contactoRepository.save(contacto);
     }

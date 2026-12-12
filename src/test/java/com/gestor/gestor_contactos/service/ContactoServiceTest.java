@@ -41,8 +41,7 @@ class ContactoServiceTest {
                 "  Ejemplo ",
                 "12345678",
                 Set.of("+51912345678"),
-                Set.of("ANA@EXAMPLE.COM"),
-                "foto-aleatoria.jpg"
+                Set.of("ANA@EXAMPLE.COM")
         );
 
         Contacto contacto = contactoService.crearContacto(dto);
@@ -51,7 +50,7 @@ class ContactoServiceTest {
         assertEquals("Ejemplo", contacto.getApellidos());
         assertEquals(Set.of("912345678"), contacto.getTelefonos());
         assertEquals(Set.of("ana@example.com"), contacto.getCorreos());
-        assertEquals("foto-aleatoria.jpg", contacto.getFoto());
+        assertEquals(null, contacto.getFoto());
         verify(contactoRepository).save(contacto);
     }
 
@@ -67,20 +66,28 @@ class ContactoServiceTest {
     @Test
     void rechazaDniQueNoTieneOchoDigitos() {
         ContactoDTO dto = new ContactoDTO(
-                "Ana", "Ejemplo", "1234", Set.of("912345678"), Set.of(), null
+                "Ana", "Ejemplo", "1234", Set.of("912345678"), Set.of()
         );
 
-        assertThrows(ContactoException.class, () -> contactoService.crearContacto(dto));
+        ContactoException exception = assertThrows(
+                ContactoException.class,
+                () -> contactoService.crearContacto(dto)
+        );
+        assertTrue(exception.getMessage().contains("DNI debe tener 8 dígitos"));
         verify(contactoRepository, never()).existsByDni(any());
     }
 
     @Test
     void rechazaTelefonoQueNoEsCelularPeruano() {
         ContactoDTO dto = new ContactoDTO(
-                "Ana", "Ejemplo", "12345678", Set.of("812345678"), Set.of(), null
+                "Ana", "Ejemplo", "12345678", Set.of("812345678"), Set.of()
         );
 
-        assertThrows(ContactoException.class, () -> contactoService.crearContacto(dto));
+        ContactoException exception = assertThrows(
+                ContactoException.class,
+                () -> contactoService.crearContacto(dto)
+        );
+        assertTrue(exception.getMessage().contains("celular peruano"));
     }
 
     @Test
@@ -88,38 +95,48 @@ class ContactoServiceTest {
         ContactoDTO dto = new ContactoDTO(
                 "Ana", "Ejemplo", "12345678",
                 Set.of("912345678", "923456789", "934567890"),
-                Set.of(), null
+                Set.of()
         );
 
-        assertThrows(ContactoException.class, () -> contactoService.crearContacto(dto));
+        ContactoException exception = assertThrows(
+                ContactoException.class,
+                () -> contactoService.crearContacto(dto)
+        );
+        assertTrue(exception.getMessage().contains("como máximo 2 teléfonos"));
     }
 
     @Test
-    void rechazaCorreosInvalidosYMasDeCinco() {
+    void rechazaCorreosInvalidosYMasDeDos() {
         ContactoDTO correoInvalido = new ContactoDTO(
-                "Ana", "Ejemplo", "12345678", Set.of("912345678"), Set.of("no-es-correo"), null
+                "Ana", "Ejemplo", "12345678", Set.of("912345678"), Set.of("no-es-correo")
         );
         ContactoDTO demasiadosCorreos = new ContactoDTO(
                 "Ana", "Ejemplo", "12345678", Set.of("912345678"),
-                Set.of("a@example.com", "b@example.com", "c@example.com",
-                        "d@example.com", "e@example.com", "f@example.com"),
-                null
+                Set.of("a@example.com", "b@example.com", "c@example.com")
         );
 
-        assertThrows(ContactoException.class, () -> contactoService.crearContacto(correoInvalido));
-        assertThrows(ContactoException.class, () -> contactoService.crearContacto(demasiadosCorreos));
+        ContactoException formatoInvalido = assertThrows(
+                ContactoException.class,
+                () -> contactoService.crearContacto(correoInvalido)
+        );
+        ContactoException superaMaximo = assertThrows(
+                ContactoException.class,
+                () -> contactoService.crearContacto(demasiadosCorreos)
+        );
+        assertTrue(formatoInvalido.getMessage().contains("formato válido"));
+        assertTrue(superaMaximo.getMessage().contains("como máximo 2 correos"));
     }
 
     @Test
     void rechazaContactoSinTelefonoNiCorreo() {
-        ContactoDTO dto = new ContactoDTO("Ana", "Ejemplo", "12345678", Set.of(), Set.of(), null);
+        ContactoDTO dto = new ContactoDTO("Ana", "Ejemplo", "12345678", Set.of(), Set.of());
 
         ContactoException exception = assertThrows(
                 ContactoException.class,
                 () -> contactoService.crearContacto(dto)
         );
 
-        assertTrue(exception.getMessage().contains("no son válidos"));
+        assertTrue(exception.getMessage().contains("al menos un teléfono o un correo"));
     }
 
     @Test
@@ -127,25 +144,33 @@ class ContactoServiceTest {
         ContactoDTO dto = new ContactoDTO(
                 "Ana", "Ejemplo", "12345678",
                 Set.of("912345678", "+51912345678"),
-                Set.of(), null
+                Set.of()
         );
 
-        assertThrows(ContactoException.class, () -> contactoService.crearContacto(dto));
+        ContactoException exception = assertThrows(
+                ContactoException.class,
+                () -> contactoService.crearContacto(dto)
+        );
+        assertTrue(exception.getMessage().contains("teléfonos repetidos"));
     }
 
     @Test
     void rechazaCorreosDuplicadosAlNormalizarMayusculas() {
         ContactoDTO dto = new ContactoDTO(
                 "Ana", "Ejemplo", "12345678", Set.of("912345678"),
-                Set.of("ana@example.com", "ANA@example.com"), null
+                Set.of("ana@example.com", "ANA@example.com")
         );
 
-        assertThrows(ContactoException.class, () -> contactoService.crearContacto(dto));
+        ContactoException exception = assertThrows(
+                ContactoException.class,
+                () -> contactoService.crearContacto(dto)
+        );
+        assertTrue(exception.getMessage().contains("correos repetidos"));
     }
 
     private ContactoDTO contactoValido() {
         return new ContactoDTO(
-                "Ana", "Ejemplo", "12345678", Set.of("912345678"), Set.of(), null
+                "Ana", "Ejemplo", "12345678", Set.of("912345678"), Set.of()
         );
     }
 }
