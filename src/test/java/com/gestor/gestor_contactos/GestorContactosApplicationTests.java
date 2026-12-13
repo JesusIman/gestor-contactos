@@ -3,7 +3,10 @@ package com.gestor.gestor_contactos;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+		"ADMIN_USER=usuario_test_falso",
+		"ADMIN_PASSWORD=contrasena_test_falsa"
+})
 class GestorContactosApplicationTests {
 
 	@Test
