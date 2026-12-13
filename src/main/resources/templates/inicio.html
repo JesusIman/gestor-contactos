@@ -9,6 +9,8 @@
 <main>
     <h1>Inicio</h1>
     <p th:text="${username}"></p>
+
+    <p><a th:href="@{/contactos}">Ver contactos</a></p>
     <form th:action="@{/logout}" method="post">
         <button type="submit">Cerrar sesión</button>
     </form>
