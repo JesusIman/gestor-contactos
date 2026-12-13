@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${editando} ? 'Editar contacto' : 'Crear contacto'"></title>
+</head>
+<body>
+<main>
+    <h1 th:text="${editando} ? 'Editar contacto' : 'Crear contacto'"></h1>
+    <p th:if="${error}" th:text="${error}" role="alert"></p>
+    <form th:action="${formAction}" th:object="${formulario}" method="post">
+        <div>
+            <label for="nombres">Nombres</label>
+            <input id="nombres" type="text" th:field="*{nombres}" maxlength="100" required>
+        </div>
+        <div>
+            <label for="apellidos">Apellidos</label>
+            <input id="apellidos" type="text" th:field="*{apellidos}" maxlength="100" required>
+        </div>
+        <div>
+            <label for="dni">DNI</label>
+            <input id="dni" type="text" th:field="*{dni}" inputmode="numeric" maxlength="8" required>
+        </div>
+        <div>
+            <label for="telefono1">Teléfono 1</label>
+            <input id="telefono1" type="tel" th:field="*{telefono1}">
+        </div>
+        <div>
+            <label for="telefono2">Teléfono 2</label>
+            <input id="telefono2" type="tel" th:field="*{telefono2}">
+        </div>
+        <div>
+            <label for="correo1">Correo 1</label>
+            <input id="correo1" type="email" th:field="*{correo1}">
+        </div>
+        <div>
+            <label for="correo2">Correo 2</label>
+            <input id="correo2" type="email" th:field="*{correo2}">
+        </div>
+        <button type="submit" th:text="${editando} ? 'Guardar cambios' : 'Crear contacto'"></button>
+    </form>
+    <p><a th:href="@{/contactos}">Volver a contactos</a></p>
+</main>
+</body>
+</html>

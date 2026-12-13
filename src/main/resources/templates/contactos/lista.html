@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Contactos</title>
+</head>
+<body>
+<main>
+    <h1>Contactos</h1>
+    <p th:if="${mensaje}" th:text="${mensaje}"></p>
+    <p th:if="${error}" th:text="${error}" role="alert"></p>
+    <form th:action="@{/contactos}" method="get">
+        <label for="q">Buscar por nombres, apellidos o DNI</label>
+        <input id="q" name="q" type="search" maxlength="100" th:value="${q}">
+        <button type="submit">Buscar</button>
+    </form>
+    <p><a th:href="@{/contactos/nuevo}">Crear contacto</a></p>
+    <table>
+        <thead>
+        <tr>
+            <th>Nombres</th>
+            <th>Apellidos</th>
+            <th>DNI</th>
+            <th>Teléfonos</th>
+            <th>Correos</th>
+            <th>Acciones</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="contacto : ${contactos}">
+            <td th:text="${contacto.nombres}"></td>
+            <td th:text="${contacto.apellidos}"></td>
+            <td th:text="${contacto.dni}"></td>
+            <td>
+                <ul>
+                    <li th:each="telefono : ${contacto.telefonos}" th:text="${telefono}"></li>
+                </ul>
+            </td>
+            <td>
+                <ul>
+                    <li th:each="correo : ${contacto.correos}" th:text="${correo}"></li>
+                </ul>
+            </td>
+            <td>
+                <a th:href="@{/contactos/{id}/editar(id=${contacto.id})}">Editar</a>
+                <a th:href="@{/contactos/{id}/eliminar(id=${contacto.id})}">Eliminar</a>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+    <p><a th:href="@{/}">Inicio</a></p>
+</main>
+</body>
+</html>

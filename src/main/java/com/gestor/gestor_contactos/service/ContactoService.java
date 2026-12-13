@@ -8,7 +8,11 @@ import jakarta.validation.Validator;
 import org.springframework.stereotype.Service;
 
 import java.util.Locale;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
 import java.util.Set;
+import org.springframework.data.domain.Sort;
 import java.util.stream.Collectors;
 
 @Service
@@ -23,16 +27,17 @@ public class ContactoService {
     }
 
     public Contacto crearContacto(ContactoDTO dto) {
-        if (dto == null) {
-            throw new ContactoException("Los datos del contacto no pueden ser nulos.");
-        }
+        return crearContacto(dto, valores(dto == null ? null : dto.telefonos()),
+                valores(dto == null ? null : dto.correos()));
+    }
 
-        Set<String> errores = validator.validate(dto).stream()
-                .map(violacion -> violacion.getMessage())
-                .collect(Collectors.toSet());
-        if (!errores.isEmpty()) {
-            throw new ContactoException(String.join(" ", errores));
-        }
+    public Contacto crearContacto(
+            ContactoDTO dto,
+            Collection<String> telefonosIngresados,
+            Collection<String> correosIngresados
+    ) {
+        validarContacto(dto);
+        validarColeccionesIngresadas(telefonosIngresados, correosIngresados);
 
         if (contactoRepository.existsByDni(dto.dni())) {
             throw new ContactoException("Ya existe un contacto con ese DNI.");
@@ -40,13 +45,8 @@ public class ContactoService {
 
         Set<String> telefonos = normalizarTelefonos(dto.telefonos());
         Set<String> correos = normalizarCorreos(dto.correos());
-
-        if (dto.telefonos() != null && telefonos.size() != dto.telefonos().size()) {
-            throw new ContactoException("El contacto no puede tener teléfonos repetidos.");
-        }
-        if (dto.correos() != null && correos.size() != dto.correos().size()) {
-            throw new ContactoException("El contacto no puede tener correos repetidos.");
-        }
+        validarDuplicados(telefonosIngresados, normalizarTelefonos(telefonosIngresados), "teléfonos");
+        validarDuplicados(correosIngresados, normalizarCorreos(correosIngresados), "correos");
 
         Contacto contacto = new Contacto(
                 dto.nombres().trim(),
@@ -59,6 +59,103 @@ public class ContactoService {
         return contactoRepository.save(contacto);
     }
 
+    public List<Contacto> listarContactos() {
+        return contactoRepository.findAll(Sort.by("nombres", "apellidos"));
+    }
+
+    public List<Contacto> buscarContactos(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return listarContactos();
+        }
+        String consulta = texto.trim();
+        if (consulta.length() > 100) {
+            throw new ContactoException("La búsqueda no puede superar 100 caracteres.");
+        }
+        return contactoRepository
+                .findByNombresContainingIgnoreCaseOrApellidosContainingIgnoreCaseOrDniContainingIgnoreCase(
+                        consulta, consulta, consulta
+                );
+    }
+
+    public Contacto obtenerPorId(Long id) {
+        return contactoRepository.findById(id)
+                .orElseThrow(() -> new ContactoException("No se encontró el contacto solicitado."));
+    }
+
+    public Contacto actualizarContacto(Long id, ContactoDTO dto) {
+        return actualizarContacto(id, dto, valores(dto == null ? null : dto.telefonos()),
+                valores(dto == null ? null : dto.correos()));
+    }
+
+    public Contacto actualizarContacto(
+            Long id,
+            ContactoDTO dto,
+            Collection<String> telefonosIngresados,
+            Collection<String> correosIngresados
+    ) {
+        Contacto contacto = obtenerPorId(id);
+        validarContacto(dto);
+        validarColeccionesIngresadas(telefonosIngresados, correosIngresados);
+
+        if (contactoRepository.existsByDniAndIdNot(dto.dni(), id)) {
+            throw new ContactoException("Ya existe un contacto con ese DNI.");
+        }
+
+        Set<String> telefonos = normalizarTelefonos(dto.telefonos());
+        Set<String> correos = normalizarCorreos(dto.correos());
+        validarDuplicados(telefonosIngresados, normalizarTelefonos(telefonosIngresados), "teléfonos");
+        validarDuplicados(correosIngresados, normalizarCorreos(correosIngresados), "correos");
+
+        contacto.actualizarDatos(
+                dto.nombres().trim(),
+                dto.apellidos().trim(),
+                dto.dni(),
+                telefonos,
+                correos
+        );
+        return contactoRepository.save(contacto);
+    }
+
+    public void eliminarContacto(Long id) {
+        Contacto contacto = obtenerPorId(id);
+        contactoRepository.delete(contacto);
+    }
+
+    private void validarContacto(ContactoDTO dto) {
+        if (dto == null) {
+            throw new ContactoException("Los datos del contacto no pueden ser nulos.");
+        }
+
+        Set<String> errores = validator.validate(dto).stream()
+                .map(violacion -> violacion.getMessage())
+                .collect(Collectors.toSet());
+        if (!errores.isEmpty()) {
+            throw new ContactoException(String.join(" ", errores));
+        }
+    }
+
+    private void validarColeccionesIngresadas(
+            Collection<String> telefonos,
+            Collection<String> correos
+    ) {
+        if (telefonos.size() > 2) {
+            throw new ContactoException("Un contacto puede tener como máximo 2 teléfonos.");
+        }
+        if (correos.size() > 2) {
+            throw new ContactoException("Un contacto puede tener como máximo 2 correos.");
+        }
+    }
+
+    private void validarDuplicados(Collection<String> valores, Set<String> normalizados, String tipo) {
+        if (valores != null && normalizados.size() != valores.size()) {
+            throw new ContactoException("El contacto no puede tener " + tipo + " repetidos.");
+        }
+    }
+
+    private Collection<String> valores(Set<String> valores) {
+        return valores == null ? Collections.emptySet() : valores;
+    }
+
     private Set<String> normalizarTelefonos(Set<String> telefonos) {
         if (telefonos == null) {
             return Set.of();
@@ -68,10 +165,22 @@ public class ContactoService {
                 .collect(Collectors.toSet());
     }
 
+    private Set<String> normalizarTelefonos(Collection<String> telefonos) {
+        return telefonos.stream()
+                .map(telefono -> telefono.startsWith("+51") ? telefono.substring(3) : telefono)
+                .collect(Collectors.toSet());
+    }
+
     private Set<String> normalizarCorreos(Set<String> correos) {
         if (correos == null) {
             return Set.of();
         }
+        return correos.stream()
+                .map(correo -> correo.toLowerCase(Locale.ROOT))
+                .collect(Collectors.toSet());
+    }
+
+    private Set<String> normalizarCorreos(Collection<String> correos) {
         return correos.stream()
                 .map(correo -> correo.toLowerCase(Locale.ROOT))
                 .collect(Collectors.toSet());

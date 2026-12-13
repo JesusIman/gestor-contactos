@@ -6,10 +6,13 @@ import com.gestor.gestor_contactos.model.Contacto;
 import com.gestor.gestor_contactos.repository.ContactoRepository;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import org.springframework.data.domain.Sort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.Set;
+import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -19,6 +22,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 class ContactoServiceTest {
 
@@ -168,9 +172,123 @@ class ContactoServiceTest {
         assertTrue(exception.getMessage().contains("correos repetidos"));
     }
 
+    @Test
+    void buscaContactosPorTextoParcial() {
+        List<Contacto> esperados = List.of(contactoExistente());
+        when(contactoRepository
+                .findByNombresContainingIgnoreCaseOrApellidosContainingIgnoreCaseOrDniContainingIgnoreCase(
+                        "ana", "ana", "ana"
+                ))
+                .thenReturn(esperados);
+
+        assertEquals(esperados, contactoService.buscarContactos(" ana "));
+    }
+
+    @Test
+    void listaContactosOrdenadosPorNombresYApellidos() {
+        List<Contacto> esperados = List.of(contactoExistente());
+        when(contactoRepository.findAll(any(Sort.class)))
+                .thenReturn(esperados);
+
+        assertEquals(esperados, contactoService.listarContactos());
+    }
+
+    @Test
+    void rechazaTextoDeBusquedaDemasiadoLargo() {
+        assertThrows(ContactoException.class, () -> contactoService.buscarContactos("a".repeat(101)));
+
+        verifyNoInteractions(contactoRepository);
+    }
+
+    @Test
+    void obtieneContactoPorIdYFallaSiNoExiste() {
+        Contacto contacto = contactoExistente();
+        when(contactoRepository.findById(1L)).thenReturn(Optional.of(contacto));
+        when(contactoRepository.findById(2L)).thenReturn(Optional.empty());
+
+        assertEquals(contacto, contactoService.obtenerPorId(1L));
+        assertThrows(ContactoException.class, () -> contactoService.obtenerPorId(2L));
+    }
+
+    @Test
+    void actualizarPermiteConservarElDniDelPropioContacto() {
+        Contacto contacto = contactoExistente();
+        when(contactoRepository.findById(1L)).thenReturn(Optional.of(contacto));
+        when(contactoRepository.existsByDniAndIdNot("12345678", 1L)).thenReturn(false);
+
+        Contacto actualizado = contactoService.actualizarContacto(
+                1L,
+                new ContactoDTO("  Ana Nueva ", "Ejemplo", "12345678", Set.of("912345678"), Set.of())
+        );
+
+        assertEquals("Ana Nueva", actualizado.getNombres());
+        assertEquals("12345678", actualizado.getDni());
+        verify(contactoRepository).save(contacto);
+    }
+
+    @Test
+    void rechazaDniDeOtroContactoAlEditar() {
+        when(contactoRepository.findById(1L)).thenReturn(Optional.of(contactoExistente()));
+        when(contactoRepository.existsByDniAndIdNot("87654321", 1L)).thenReturn(true);
+        ContactoDTO dto = new ContactoDTO(
+                "Ana", "Ejemplo", "87654321", Set.of("912345678"), Set.of()
+        );
+
+        ContactoException exception = assertThrows(
+                ContactoException.class,
+                () -> contactoService.actualizarContacto(1L, dto)
+        );
+
+        assertTrue(exception.getMessage().contains("Ya existe"));
+        verify(contactoRepository, never()).save(any(Contacto.class));
+    }
+
+    @Test
+    void rechazaCamposInvalidosAlEditar() {
+        when(contactoRepository.findById(1L)).thenReturn(Optional.of(contactoExistente()));
+        ContactoDTO dto = new ContactoDTO(" ", "Ejemplo", "12345678", Set.of("912345678"), Set.of());
+
+        assertThrows(ContactoException.class, () -> contactoService.actualizarContacto(1L, dto));
+
+        verify(contactoRepository, never()).save(any(Contacto.class));
+        verify(contactoRepository, never()).existsByDniAndIdNot(any(), any());
+    }
+
+    @Test
+    void rechazaTelefonosDuplicadosExactosEnFormulario() {
+        when(contactoRepository.findById(1L)).thenReturn(Optional.of(contactoExistente()));
+        ContactoDTO dto = new ContactoDTO(
+                "Ana", "Ejemplo", "12345678", Set.of("912345678"), Set.of()
+        );
+
+        ContactoException exception = assertThrows(
+                ContactoException.class,
+                () -> contactoService.actualizarContacto(
+                        1L, dto, List.of("912345678", "912345678"), List.of()
+                )
+        );
+
+        assertTrue(exception.getMessage().contains("teléfonos repetidos"));
+        verify(contactoRepository, never()).save(any(Contacto.class));
+    }
+
+    @Test
+    void eliminaContactoExistente() {
+        Contacto contacto = contactoExistente();
+        when(contactoRepository.findById(1L)).thenReturn(Optional.of(contacto));
+
+        contactoService.eliminarContacto(1L);
+
+        verify(contactoRepository).delete(contacto);
+    }
+
     private ContactoDTO contactoValido() {
         return new ContactoDTO(
                 "Ana", "Ejemplo", "12345678", Set.of("912345678"), Set.of()
         );
+    }
+
+    private Contacto contactoExistente() {
+        return new Contacto("Ana", "Ejemplo", "12345678", Set.of("912345678"), Set.of(), null);
     }
 }

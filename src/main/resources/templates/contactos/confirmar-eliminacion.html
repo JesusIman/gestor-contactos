@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Confirmar eliminación</title>
+</head>
+<body>
+<main>
+    <h1>Confirmar eliminación</h1>
+    <p th:if="${error}" th:text="${error}" role="alert"></p>
+    <p>¿Eliminar el contacto <strong th:text="${contacto.nombres + ' ' + contacto.apellidos}"></strong>?</p>
+    <form th:action="@{/contactos/{id}/eliminar(id=${id})}" method="post">
+        <button type="submit">Sí, eliminar</button>
+    </form>
+    <p><a th:href="@{/contactos}">Cancelar</a></p>
+</main>
+</body>
+</html>

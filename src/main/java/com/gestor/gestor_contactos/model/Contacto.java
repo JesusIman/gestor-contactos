@@ -90,6 +90,20 @@ public class Contacto {
         return dni;
     }
 
+    public void actualizarDatos(
+            String nombres,
+            String apellidos,
+            String dni,
+            Set<String> telefonos,
+            Set<String> correos
+    ) {
+        this.nombres = nombres;
+        this.apellidos = apellidos;
+        this.dni = dni;
+        this.telefonos = new HashSet<>(telefonos);
+        this.correos = new HashSet<>(correos);
+    }
+
     public Set<String> getTelefonos() {
         return Set.copyOf(telefonos);
     }
