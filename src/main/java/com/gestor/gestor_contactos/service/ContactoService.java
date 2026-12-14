@@ -6,6 +6,7 @@ import com.gestor.gestor_contactos.model.Contacto;
 import com.gestor.gestor_contactos.repository.ContactoRepository;
 import jakarta.validation.Validator;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Locale;
 import java.util.Collection;
@@ -20,21 +21,36 @@ public class ContactoService {
 
     private final ContactoRepository contactoRepository;
     private final Validator validator;
+    private final FotoService fotoService;
 
-    public ContactoService(ContactoRepository contactoRepository, Validator validator) {
+    public ContactoService(
+            ContactoRepository contactoRepository,
+            Validator validator,
+            FotoService fotoService
+    ) {
         this.contactoRepository = contactoRepository;
         this.validator = validator;
+        this.fotoService = fotoService;
     }
 
     public Contacto crearContacto(ContactoDTO dto) {
         return crearContacto(dto, valores(dto == null ? null : dto.telefonos()),
-                valores(dto == null ? null : dto.correos()));
+                valores(dto == null ? null : dto.correos()), null);
     }
 
     public Contacto crearContacto(
             ContactoDTO dto,
             Collection<String> telefonosIngresados,
             Collection<String> correosIngresados
+    ) {
+        return crearContacto(dto, telefonosIngresados, correosIngresados, null);
+    }
+
+    public Contacto crearContacto(
+            ContactoDTO dto,
+            Collection<String> telefonosIngresados,
+            Collection<String> correosIngresados,
+            MultipartFile archivoFoto
     ) {
         validarContacto(dto);
         validarColeccionesIngresadas(telefonosIngresados, correosIngresados);
@@ -56,7 +72,14 @@ public class ContactoService {
                 correos,
                 null
         );
-        return contactoRepository.save(contacto);
+        String nombreFoto = fotoService.guardar(archivoFoto);
+        contacto.cambiarFoto(nombreFoto);
+        try {
+            return contactoRepository.save(contacto);
+        } catch (RuntimeException excepcion) {
+            eliminarFotoTrasFallo(nombreFoto, excepcion);
+            throw excepcion;
+        }
     }
 
     public List<Contacto> listarContactos() {
@@ -84,7 +107,7 @@ public class ContactoService {
 
     public Contacto actualizarContacto(Long id, ContactoDTO dto) {
         return actualizarContacto(id, dto, valores(dto == null ? null : dto.telefonos()),
-                valores(dto == null ? null : dto.correos()));
+                valores(dto == null ? null : dto.correos()), null);
     }
 
     public Contacto actualizarContacto(
@@ -92,6 +115,16 @@ public class ContactoService {
             ContactoDTO dto,
             Collection<String> telefonosIngresados,
             Collection<String> correosIngresados
+    ) {
+        return actualizarContacto(id, dto, telefonosIngresados, correosIngresados, null);
+    }
+
+    public Contacto actualizarContacto(
+            Long id,
+            ContactoDTO dto,
+            Collection<String> telefonosIngresados,
+            Collection<String> correosIngresados,
+            MultipartFile archivoFoto
     ) {
         Contacto contacto = obtenerPorId(id);
         validarContacto(dto);
@@ -106,6 +139,8 @@ public class ContactoService {
         validarDuplicados(telefonosIngresados, normalizarTelefonos(telefonosIngresados), "teléfonos");
         validarDuplicados(correosIngresados, normalizarCorreos(correosIngresados), "correos");
 
+        String fotoAnterior = contacto.getFoto();
+        String fotoNueva = fotoService.guardar(archivoFoto);
         contacto.actualizarDatos(
                 dto.nombres().trim(),
                 dto.apellidos().trim(),
@@ -113,12 +148,38 @@ public class ContactoService {
                 telefonos,
                 correos
         );
-        return contactoRepository.save(contacto);
+        if (fotoNueva != null) {
+            contacto.cambiarFoto(fotoNueva);
+        }
+        Contacto actualizado;
+        try {
+            actualizado = contactoRepository.save(contacto);
+        } catch (RuntimeException excepcion) {
+            contacto.cambiarFoto(fotoAnterior);
+            eliminarFotoTrasFallo(fotoNueva, excepcion);
+            throw excepcion;
+        }
+        if (fotoNueva != null && fotoAnterior != null) {
+            fotoService.eliminar(fotoAnterior);
+        }
+        return actualizado;
     }
 
     public void eliminarContacto(Long id) {
         Contacto contacto = obtenerPorId(id);
         contactoRepository.delete(contacto);
+        fotoService.eliminar(contacto.getFoto());
+    }
+
+    private void eliminarFotoTrasFallo(String nombreFoto, RuntimeException excepcion) {
+        if (nombreFoto == null) {
+            return;
+        }
+        try {
+            fotoService.eliminar(nombreFoto);
+        } catch (RuntimeException errorAlEliminar) {
+            excepcion.addSuppressed(errorAlEliminar);
+        }
     }
 
     private void validarContacto(ContactoDTO dto) {

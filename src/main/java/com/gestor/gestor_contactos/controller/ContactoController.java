@@ -54,7 +54,8 @@ public class ContactoController {
             contactoService.crearContacto(
                     formulario.aDTO(),
                     formulario.telefonosIngresados(),
-                    formulario.correosIngresados()
+                    formulario.correosIngresados(),
+                    formulario.getFoto()
             );
             redirectAttributes.addFlashAttribute("mensaje", "Contacto creado.");
             return "redirect:/contactos";
@@ -84,7 +85,8 @@ public class ContactoController {
                     id,
                     formulario.aDTO(),
                     formulario.telefonosIngresados(),
-                    formulario.correosIngresados()
+                    formulario.correosIngresados(),
+                    formulario.getFoto()
             );
             redirectAttributes.addFlashAttribute("mensaje", "Contacto actualizado.");
             return "redirect:/contactos";

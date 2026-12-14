@@ -9,7 +9,7 @@
 <main>
     <h1 th:text="${editando} ? 'Editar contacto' : 'Crear contacto'"></h1>
     <p th:if="${error}" th:text="${error}" role="alert"></p>
-    <form th:action="${formAction}" th:object="${formulario}" method="post">
+    <form th:action="${formAction}" th:object="${formulario}" method="post" enctype="multipart/form-data">
         <div>
             <label for="nombres">Nombres</label>
             <input id="nombres" type="text" th:field="*{nombres}" maxlength="100" required>
@@ -37,6 +37,10 @@
         <div>
             <label for="correo2">Correo 2</label>
             <input id="correo2" type="email" th:field="*{correo2}">
+        </div>
+        <div>
+            <label for="foto">Foto (JPG o PNG, máximo 2 MB)</label>
+            <input id="foto" type="file" th:field="*{foto}" accept=".jpg,.jpeg,.png">
         </div>
         <button type="submit" th:text="${editando} ? 'Guardar cambios' : 'Crear contacto'"></button>
     </form>

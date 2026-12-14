@@ -9,6 +9,7 @@ import jakarta.validation.Validator;
 import org.springframework.data.domain.Sort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockMultipartFile;
 
 import java.util.Set;
 import java.util.List;
@@ -23,19 +24,23 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.doThrow;
 
 class ContactoServiceTest {
 
     private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
     private ContactoRepository contactoRepository;
+    private FotoService fotoService;
     private ContactoService contactoService;
 
     @BeforeEach
     void setUp() {
         contactoRepository = mock(ContactoRepository.class);
-        contactoService = new ContactoService(contactoRepository, validator);
+        fotoService = mock(FotoService.class);
+        contactoService = new ContactoService(contactoRepository, validator, fotoService);
         when(contactoRepository.save(any(Contacto.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
+        when(fotoService.guardar(any())).thenReturn(null);
     }
 
     @Test
@@ -56,6 +61,41 @@ class ContactoServiceTest {
         assertEquals(Set.of("ana@example.com"), contacto.getCorreos());
         assertEquals(null, contacto.getFoto());
         verify(contactoRepository).save(contacto);
+    }
+
+    @Test
+    void creaContactoConFoto() {
+        when(fotoService.guardar(any())).thenReturn("foto-nueva.jpg");
+
+        Contacto contacto = contactoService.crearContacto(
+                contactoValido(), List.of("912345678"), List.of(),
+                new MockMultipartFile("foto", "foto.jpg", "image/jpeg", new byte[]{1})
+        );
+
+        assertEquals("foto-nueva.jpg", contacto.getFoto());
+        verify(contactoRepository).save(contacto);
+    }
+
+    @Test
+    void creaContactoSinFoto() {
+        Contacto contacto = contactoService.crearContacto(contactoValido());
+
+        assertEquals(null, contacto.getFoto());
+        verify(fotoService).guardar(null);
+    }
+
+    @Test
+    void eliminaFotoNuevaSiFallaElGuardadoDelContacto() {
+        when(fotoService.guardar(any())).thenReturn("foto-nueva.jpg");
+        doThrow(new IllegalStateException("fallo al guardar"))
+                .when(contactoRepository).save(any(Contacto.class));
+
+        assertThrows(IllegalStateException.class, () -> contactoService.crearContacto(
+                contactoValido(), List.of("912345678"), List.of(),
+                new MockMultipartFile("foto", "foto.jpg", "image/jpeg", new byte[]{1})
+        ));
+
+        verify(fotoService).eliminar("foto-nueva.jpg");
     }
 
     @Test
@@ -227,6 +267,39 @@ class ContactoServiceTest {
     }
 
     @Test
+    void reemplazaFotoAlEditarYEliminaLaAnterior() {
+        Contacto contacto = contactoConFoto("foto-anterior.jpg");
+        when(contactoRepository.findById(1L)).thenReturn(Optional.of(contacto));
+        when(contactoRepository.existsByDniAndIdNot("12345678", 1L)).thenReturn(false);
+        when(fotoService.guardar(any())).thenReturn("foto-nueva.jpg");
+
+        Contacto actualizado = contactoService.actualizarContacto(
+                1L,
+                contactoValido(),
+                List.of("912345678"),
+                List.of(),
+                new MockMultipartFile("foto", "nueva.jpg", "image/jpeg", new byte[]{1})
+        );
+
+        assertEquals("foto-nueva.jpg", actualizado.getFoto());
+        verify(fotoService).eliminar("foto-anterior.jpg");
+    }
+
+    @Test
+    void conservaFotoAlEditarSinArchivoNuevo() {
+        Contacto contacto = contactoConFoto("foto-actual.jpg");
+        when(contactoRepository.findById(1L)).thenReturn(Optional.of(contacto));
+        when(contactoRepository.existsByDniAndIdNot("12345678", 1L)).thenReturn(false);
+
+        Contacto actualizado = contactoService.actualizarContacto(
+                1L, contactoValido(), List.of("912345678"), List.of(), null
+        );
+
+        assertEquals("foto-actual.jpg", actualizado.getFoto());
+        verify(fotoService, never()).eliminar(any());
+    }
+
+    @Test
     void rechazaDniDeOtroContactoAlEditar() {
         when(contactoRepository.findById(1L)).thenReturn(Optional.of(contactoExistente()));
         when(contactoRepository.existsByDniAndIdNot("87654321", 1L)).thenReturn(true);
@@ -274,12 +347,13 @@ class ContactoServiceTest {
 
     @Test
     void eliminaContactoExistente() {
-        Contacto contacto = contactoExistente();
+        Contacto contacto = contactoConFoto("foto-actual.jpg");
         when(contactoRepository.findById(1L)).thenReturn(Optional.of(contacto));
 
         contactoService.eliminarContacto(1L);
 
         verify(contactoRepository).delete(contacto);
+        verify(fotoService).eliminar("foto-actual.jpg");
     }
 
     private ContactoDTO contactoValido() {
@@ -290,5 +364,9 @@ class ContactoServiceTest {
 
     private Contacto contactoExistente() {
         return new Contacto("Ana", "Ejemplo", "12345678", Set.of("912345678"), Set.of(), null);
+    }
+
+    private Contacto contactoConFoto(String nombreFoto) {
+        return new Contacto("Ana", "Ejemplo", "12345678", Set.of("912345678"), Set.of(), nombreFoto);
     }
 }
