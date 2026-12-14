@@ -1,6 +1,7 @@
 package com.gestor.gestor_contactos.dto;
 
 import com.gestor.gestor_contactos.model.Contacto;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -15,6 +16,7 @@ public class ContactoFormulario {
     private String telefono2 = "";
     private String correo1 = "";
     private String correo2 = "";
+    private MultipartFile foto;
 
     public static ContactoFormulario desde(Contacto contacto) {
         ContactoFormulario formulario = new ContactoFormulario();
@@ -121,5 +123,13 @@ public class ContactoFormulario {
 
     public void setCorreo2(String correo2) {
         this.correo2 = correo2;
+    }
+
+    public MultipartFile getFoto() {
+        return foto;
+    }
+
+    public void setFoto(MultipartFile foto) {
+        this.foto = foto;
     }
 }

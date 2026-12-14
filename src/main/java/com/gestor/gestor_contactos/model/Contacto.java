@@ -116,6 +116,10 @@ public class Contacto {
         return foto;
     }
 
+    public void cambiarFoto(String foto) {
+        this.foto = foto;
+    }
+
     public LocalDateTime getFechaCreacion() {
         return fechaCreacion;
     }
